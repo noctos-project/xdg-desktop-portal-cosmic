@@ -14,10 +14,35 @@ pub struct Dmabuf<Fd: AsFd> {
     pub planes: Vec<Plane<Fd>>,
 }
 
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "freebsd"))]
 pub fn create_memfd(width: u32, height: u32) -> OwnedFd {
-    // TODO: BSD support using shm_open
     let name = c"pipewire-screencopy";
     let fd = rustix::fs::memfd_create(name, rustix::fs::MemfdFlags::CLOEXEC).unwrap(); // XXX
+    rustix::fs::ftruncate(&fd, (width * height * 4) as _).unwrap();
+    fd
+}
+
+// No memfd_create (illumos and others): an unlinked POSIX shared memory
+// object gives the same anonymous, mappable descriptor.
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "freebsd")))]
+pub fn create_memfd(width: u32, height: u32) -> OwnedFd {
+    use rustix::fs::Mode;
+    use rustix::shm;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static SERIAL: AtomicU32 = AtomicU32::new(0);
+    let name = format!(
+        "/pipewire-screencopy-{}-{}",
+        std::process::id(),
+        SERIAL.fetch_add(1, Ordering::Relaxed)
+    );
+    let fd = shm::open(
+        name.as_str(),
+        shm::OFlags::CREATE | shm::OFlags::EXCL | shm::OFlags::RDWR,
+        Mode::RUSR | Mode::WUSR,
+    )
+    .unwrap(); // XXX
+    let _ = shm::unlink(name.as_str());
     rustix::fs::ftruncate(&fd, (width * height * 4) as _).unwrap();
     fd
 }

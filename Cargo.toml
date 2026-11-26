@@ -17,7 +17,6 @@ members = ["cosmic-portal-config"]
 anyhow = "1.0.105"
 ashpd = { version = "0.13", features = ["screencast"] }
 cosmic-files = { git = "https://github.com/pop-os/cosmic-files", default-features = false, features = [
-    "gvfs",
     "wayland",
 ] }
 cosmic-protocols = { git = "https://github.com/pop-os/cosmic-protocols" }
@@ -32,7 +31,7 @@ pipewire-sys = "0.10"
 spa_sys = { package = "libspa-sys", version = "0.10" }
 png = "0.18"
 reis = { version = "0.7", features = ["tokio"] }
-rustix = { version = "1.1", features = ["fs", "time"] }
+rustix = { version = "1.1", features = ["fs", "shm", "time"] }
 # spa_sys = { package = "libspa-sys", git = "https://github.com/pop-os/pipewire-rs" }
 zbus = { version = "6.5.0", default-features = false, features = ["tokio"] }
 gbm = "0.18.0"
@@ -73,6 +72,12 @@ features = [
     "winit",
 ]
 
+# NoctOS: gvfs (GIO mounts, trash) is only enabled where it exists.
+[target.'cfg(target_os = "linux")'.dependencies]
+cosmic-files = { git = "https://github.com/pop-os/cosmic-files", default-features = false, features = [
+    "gvfs",
+] }
+
 [workspace.dependencies]
 cosmic-config = { git = "https://github.com/pop-os/libcosmic" }
 log = "0.4.35"
@@ -97,3 +102,72 @@ lto = "thin"
 
 [profile.dev]
 opt-level = 3
+
+[patch.crates-io]
+# NoctOS: fork 0.11.0 with its posix_spawn flag constants widened; they are
+# c_short on illumos and the crate assumes c_int.
+fork = { path = "../cosmic-files/noctos-vendor/fork" }
+# NoctOS: notify with a native illumos backend (event ports), so that
+# config-file changes are noticed as they are on Linux.
+notify = { path = "../cosmic-comp/noctos-vendor/notify" }
+# NoctOS: illumos-patched crates from the sibling cosmic-comp fork checkout
+calloop = { path = "../cosmic-comp/noctos-vendor/calloop" }
+polling = { path = "../cosmic-comp/noctos-vendor/polling" }
+wayland-backend = { path = "../cosmic-comp/noctos-vendor/wayland-backend" }
+# pulled in by softbuffer (software renderer); rustix has no ioctl opcode
+# helpers on illumos
+drm-ffi = { path = "../cosmic-comp/noctos-vendor/drm-ffi" }
+drm-ffi-0_7 = { path = "../cosmic-comp/noctos-vendor/drm-ffi-0.7", package = "drm-ffi" }
+# NoctOS: reis with SCM_RIGHTS handling that builds on illumos
+reis = { path = "../cosmic-comp/noctos-vendor/reis" }
+
+# NoctOS: pop-os/winit at the pinned rev 9567503 plus an illumos arm for
+# is_main_thread. Every crate of that workspace is redirected so the types
+# stay identical across the dependency graph.
+[patch."https://github.com/pop-os/winit.git"]
+dpi = { path = "../cosmic-launcher/noctos-vendor/winit/dpi" }
+winit = { path = "../cosmic-launcher/noctos-vendor/winit/winit" }
+winit-android = { path = "../cosmic-launcher/noctos-vendor/winit/winit-android" }
+winit-appkit = { path = "../cosmic-launcher/noctos-vendor/winit/winit-appkit" }
+winit-common = { path = "../cosmic-launcher/noctos-vendor/winit/winit-common" }
+winit-core = { path = "../cosmic-launcher/noctos-vendor/winit/winit-core" }
+winit-orbital = { path = "../cosmic-launcher/noctos-vendor/winit/winit-orbital" }
+winit-uikit = { path = "../cosmic-launcher/noctos-vendor/winit/winit-uikit" }
+winit-wayland = { path = "../cosmic-launcher/noctos-vendor/winit/winit-wayland" }
+winit-web = { path = "../cosmic-launcher/noctos-vendor/winit/winit-web" }
+winit-win32 = { path = "../cosmic-launcher/noctos-vendor/winit/winit-win32" }
+winit-x11 = { path = "../cosmic-launcher/noctos-vendor/winit/winit-x11" }
+
+# NoctOS: pop-os/softbuffer (tag cosmic-4.0, c2b2c19) with a POSIX-correct
+# shm_open name.
+[patch."https://github.com/pop-os/softbuffer"]
+softbuffer = { path = "../cosmic-launcher/noctos-vendor/softbuffer" }
+
+# NoctOS: libcosmic from the sibling fork checkout (pop-os/libcosmic be7937d,
+# the rev this tree locks, plus the fix that makes per-surface views work on
+# non-Linux Wayland platforms). Every crate that comes from that repository is
+# redirected so there is a single copy of each in the dependency graph.
+[patch."https://github.com/pop-os/libcosmic"]
+libcosmic = { path = "../libcosmic" }
+build_helpers = { path = "../libcosmic/iced/build_helpers" }
+cosmic-config = { path = "../libcosmic/cosmic-config" }
+cosmic-config-derive = { path = "../libcosmic/cosmic-config-derive" }
+cosmic-launch = { path = "../libcosmic/cosmic-launch" }
+cosmic-theme = { path = "../libcosmic/cosmic-theme" }
+iced = { path = "../libcosmic/iced" }
+iced_accessibility = { path = "../libcosmic/iced/accessibility" }
+iced_core = { path = "../libcosmic/iced/core" }
+iced_debug = { path = "../libcosmic/iced/debug" }
+iced_futures = { path = "../libcosmic/iced/futures" }
+iced_graphics = { path = "../libcosmic/iced/graphics" }
+iced_program = { path = "../libcosmic/iced/program" }
+iced_renderer = { path = "../libcosmic/iced/renderer" }
+iced_runtime = { path = "../libcosmic/iced/runtime" }
+iced_tiny_skia = { path = "../libcosmic/iced/tiny_skia" }
+iced_wgpu = { path = "../libcosmic/iced/wgpu" }
+iced_widget = { path = "../libcosmic/iced/widget" }
+iced_winit = { path = "../libcosmic/iced/winit" }
+
+# NoctOS: cosmic-files from the sibling fork checkout (builds on illumos).
+[patch."https://github.com/pop-os/cosmic-files"]
+cosmic-files = { path = "../cosmic-files" }
